@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Órbita • Cinturão de Íris</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#202041,#070916 70%);color:#edfaff;font: bold 14px monospace;display:grid;place-items:center;min-height:100vh}
+main{width:min(96vw,142vh,1280px)}header,footer{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:16px 0}
+strong{font:900 24px Arial;letter-spacing:5px}b{color:#64f6ef}canvas{width:100%;display:block;image-rendering:pixelated;border:1px solid #58608b;box-shadow:0 15px 60px #0008}
+footer{color:#aab5da}button{background:#67f6df;border:0;color:#0b1930;font:bold 14px monospace;padding:10px 22px;cursor:pointer}
+</style>
+<main><header><strong><b>◈</b> ÓRBITA</strong><span>01 &nbsp; / &nbsp; CINTURÃO DE ÍRIS</span><button id="play">INICIAR [ENTER]</button></header>
+<canvas width="640" height="360" aria-label="Arena espacial"></canvas>
+<footer><span><b>WASD / SETAS</b> mover · <b>ESPAÇO</b> disparar com mira automática · <b>P</b> pausa</span><span><b>◆</b> minério &nbsp; <b>+</b> reparo &nbsp; <b>⬡</b> escudo</span></footer></main>
+<script>
+const canvas=document.querySelector('canvas'), c=canvas.getContext('2d'), button=document.querySelector('button')
+const keys=new Set(), tau=Math.PI*2, distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
+const aqua='#68fff0', gold='#ffc56a', pink='#ff6389', white='#f2ffff'
+function box(x,y,w,h,color){
+  c.fillStyle=color
+  c.fillRect(Math.round(x),Math.round(y),w,h)
+}
+function label(s,x,y,color=white,size=10){
+  c.fillStyle=color
+  c.font='bold '+size+'px monospace'
+  c.fillText(s,x,y)
+}
+let seed=42
+function random(){
+  seed=seed*16807%2147483647
+  return seed/2147483647
+}
+// Bake the nebula, stars and shaded planet once.
+function backdrop(){
+  for(let x=0;x<640;x+=2)for(let y=0;y<360;y+=2){
+    let cloud=1-Math.abs(y-280+x*.36+32*Math.sin(x/64)+8*Math.sin(x/9+y/13))/130
+    let v=Math.floor(Math.max(0,cloud)*(4+random()*2+Math.sin(y/17)))
+    box(x,y,2,2,'rgb('+(9+6*v)+','+(12+3*v)+','+(33+11*v)+')')
+  }
+  for(let i=0;i<900;i++){
+    let x=random()*640,y=random()*360
+    box(x,y,1,1,i%4?'#67669d':'#c1c7ff')
+    if(i%58===0){box(x-2,y,5,1,'#9286da');box(x,y-2,1,5,'#9286da');box(x,y,1,1,white)}
+  }
+  for(let x=-145;x<146;x++)for(let y=-115;y<116;y++){
+    let r=Math.hypot(x,y), band=y+x*.25
+    let ring=Math.hypot(x,band*4)
+    if(r<79){
+      let light=(79-x-y+Math.sqrt(6241-r*r))/55
+      let stripe=Math.sin((band+r*r/260)/5)+random()*.5
+      box(504+x,108+y,1,1,r>77&&light>2?'#ffa592':
+        ['#191939','#29204c','#492866','#814178','#c35c81','#ff947f'][Math.max(0,Math.min(5,Math.floor(light+stripe*.55)))])
+    }
+    if((r>=79||band>0)&&ring>96&&ring<139&&Math.floor(ring)%13>2)
+      box(504+x,108+y,1,1,ring<114?'#e69caa99':'#ac86d477')
+  }
+  return c.getImageData(0,0,640,360)
+}
+const sky=backdrop()
+// Half silhouettes mirrored around the cockpit.
+const hulls=[
+ ['.....3','.....4','....24','....24','...125','2..135','3.1234','312243','422313','233212','12.21.','...1..'],
+ ['3......','23...2.','134.23.','.234324','..12355','.223344','13.1222','....11.'],
+ ['..32....','..43..23','.123.234','23232345','43223455','23232344','.1232122','..43..11','..32....'],
+ ['3..........','23.....3...','134...24..2','.234..34.23','.1234233234','..123432345','13222334555','34233234555','12322334344','.1223423223','..234.23.12','.234..12...','.31........'],
+ ['....33......','...243..2...','..2432.23..3','.24321234323','134232223434','242313345554','332213455555','142313345554','.34232223434','..2432123223','...243..2..3','....33......']
+]
+function ship(o){
+  const n=o.kind, rows=hulls[n], s=[2,2,2,4,5][n]
+  const colors=['','#19182f',n?'#663156':'#24547b',n===4?'#9863ff':n?pink:'#88bada',n?gold:white,n===4?aqua:n?white:aqua]
+  c.save()
+  c.translate(Math.round(o.x),Math.round(o.y))
+  if(n<3)c.rotate(o.angle+Math.PI/2)
+  if(!n){
+    box(-4,8,8,8+tick%6,'#2689ff')
+    box(-2,9,4,5+tick%5,aqua)
+  }
+  rows.forEach((row,j)=>[...row].forEach((v,i)=>{
+    if(v==='.')return
+    for(let sign of [-1,1]){
+      let x=sign*(row.length-i-.5)*s-s/2,y=(j-rows.length/2)*s
+      box(x,y,s,s,o.flash>0?white:colors[v])
+      if(s>2)box(x,y,s,1,'#ffffff44')
+    }
+  }))
+  c.restore()
+}
+let p,enemies,items,shots,dust,tick,stage,state
+function enemy(kind,x,y){
+  let hp=[0,3,7,65,110][kind]
+  return {kind,x,y,hp,max:hp,r:[0,11,14,34,44][kind],angle:0,delay:80,phase:0}
+}
+function reset(){
+  p={x:310,y:190,kind:0,r:10,angle:-1.57,hp:10,ore:0,shield:0,delay:0,flash:0}
+  enemies=[enemy(1,85,95),enemy(2,530,265),enemy(1,520,70),enemy(2,140,288)]
+  items=[[95,197,0],[210,110,1],[442,305,0],[417,144,1],[260,285,2],[565,178,3],[155,57,0],[365,76,1]]
+    .map(([x,y,type])=>({x,y,type}))
+  shots=[];dust=[];tick=stage=0;state='ready'
+}
+function burst(o,color){
+  for(let i=0;i<18;i++)dust.push({x:o.x,y:o.y,vx:random()*4-2,vy:random()*4-2,life:24,color})
+}
+function fire(o,a,speed){
+  shots.push({x:o.x,y:o.y,vx:Math.cos(a)*speed,vy:Math.sin(a)*speed,hostile:o!==p})
+}
+function step(){
+  tick++
+  let dx=+keys.has('ArrowRight')+keys.has('KeyD')-keys.has('ArrowLeft')-keys.has('KeyA')
+  let dy=+keys.has('ArrowDown')+keys.has('KeyS')-keys.has('ArrowUp')-keys.has('KeyW')
+  let speed=2.45/Math.max(1,Math.hypot(dx,dy))
+  p.x=Math.max(16,Math.min(624,p.x+speed*dx))
+  p.y=Math.max(47,Math.min(342,p.y+speed*dy))
+  p.flash--;p.shield--
+  items=items.filter(o=>{
+    if(distance(o,p)>21)return true
+    if(o.type===2)p.hp=Math.min(10,p.hp+4)
+    else if(o.type===3)p.shield=420
+    else p.ore+=o.type+1
+    burst(o,aqua)
+    return false
+  })
+  if(!enemies.length){
+    if(stage===2){state='won';return}
+    stage++
+    enemies.push(enemy(stage+2,p.x<320?530:110,112))
+    items.push({x:320,y:265,type:2})
+  }
+  let target=enemies.reduce((a,b)=>distance(a,p)<distance(b,p)?a:b)
+  p.angle=Math.atan2(target.y-p.y,target.x-p.x)
+  if(--p.delay<=0&&keys.has('Space')){
+    fire(p,p.angle,6)
+    p.delay=Math.max(5,12-p.ore)
+  }
+  for(let e of enemies){
+    e.flash--
+    e.angle=Math.atan2(p.y-e.y,p.x-e.x)
+    let speed=e.kind===1?.85:e.kind===2?.52:.32
+    if(distance(e,p)>e.r+60){
+      e.x+=Math.cos(e.angle)*speed
+      e.y+=Math.sin(e.angle)*speed
+    }
+    if(--e.delay<=0){
+      e.phase+=.23
+      if(e.kind===4)for(let i=0;i<14;i++)fire(e,e.phase+i*tau/14,1.55)
+      else if(e.kind===3)for(let i=-2;i<=2;i++)fire(e,e.angle+i*.22,2)
+      else fire(e,e.angle,1.65)
+      e.delay=[0,125,95,60,48][e.kind]
+    }
+  }
+  shots=shots.filter(b=>{
+    b.x+=b.vx;b.y+=b.vy
+    if(b.x<0||b.x>640||b.y<0||b.y>360)return false
+    let hit=b.hostile?(distance(b,p)<12?p:null):enemies.find(e=>e.hp>0&&distance(b,e)<e.r+2)
+    if(!hit)return true
+    if(hit!==p||p.flash<=0&&p.shield<=0){
+      hit.hp--
+      hit.flash=hit===p?48:3
+      if(!hit.hp){
+        burst(hit,pink)
+        if(hit===p)state='lost'
+        else items.push({x:hit.x,y:hit.y,type:hit.kind>2?3:0})
+      }
+    }
+    return false
+  })
+  enemies=enemies.filter(e=>e.hp>0)
+  dust=dust.filter(d=>{d.x+=d.vx;d.y+=d.vy;return --d.life>0})
+}
+function draw(){
+  c.putImageData(sky,0,0)
+  for(let o of items){
+    let x=o.x,y=o.y+Math.round(2*Math.sin(tick/20+o.x)),color=[aqua,gold,'#83ff99','#83aeff'][o.type]
+    box(x-11,y-11,22,22,color+'18')
+    if(o.type<2){
+      for(let i=-8;i<=8;i++){
+        let w=8-Math.floor(Math.abs(i)*.8)
+        box(x-w,y+i,w*2,1,color)
+        box(x,y+i,w,1,'#24145488')
+        box(x-w,y+i,2,1,white)
+      }
+    }else{
+      box(x-8,y-8,16,16,color)
+      box(x-6,y-6,12,12,'#141736')
+      if(o.type===2){box(x-2,y-5,4,10,color);box(x-5,y-2,10,4,color)}
+      else label('⬡',x-6,y+5,color,14)
+    }
+  }
+  enemies.forEach(ship)
+  ship(p)
+  if(p.shield>0){
+    c.strokeStyle=aqua;c.beginPath();c.arc(p.x,p.y,20,0,tau);c.stroke()
+  }
+  for(let b of shots){
+    box(b.x-4,b.y-4,8,8,b.hostile?'#ff285a77':'#38fff966')
+    box(b.x-2,b.y-2,4,4,b.hostile?pink:aqua)
+    box(b.x-1,b.y-1,2,2,white)
+  }
+  for(let d of dust)box(d.x,d.y,2,2,d.color)
+  box(0,0,640,29,'#080c20ee')
+  label('CASCO',12,18)
+  for(let i=0;i<10;i++)box(51+i*10,10,8,9,i<p.hp?aqua:'#373956')
+  label('◆ '+p.ore+'   CADÊNCIA '+(1+Math.min(7,p.ore))+'/8',174,18,gold)
+  if(stage&&enemies.length){
+    label(stage===1?'VÉSPERA':'ATLAS',350,18,pink)
+    box(410,11,216,7,'#492744')
+    box(410,11,216*enemies[0].hp/enemies[0].max,7,pink)
+  }else label('PATRULHA   '+enemies.length+' / 4',520,18)
+  if(state!=='playing'){
+    box(0,312,640,48,'#070c20ef')
+    c.textAlign='center'
+    label({ready:'Colete cristais para disparar mais rápido e derrote os dois chefes.',paused:'PAUSA',won:'ÓRBITA LIVRE • VITÓRIA',lost:'NAVE DESTRUÍDA'}[state],320,340,aqua,13)
+    c.textAlign='left'
+  }
+  button.textContent={ready:'INICIAR [ENTER]',playing:'PAUSAR [P]',paused:'CONTINUAR [P]',won:'REINICIAR [ENTER]',lost:'REINICIAR [ENTER]'}[state]
+}
+function toggle(){
+  if(['won','lost'].includes(state))reset()
+  state=state==='playing'?'paused':'playing'
+}
+button.onclick=()=>{button.blur();toggle()}
+window.onkeydown=e=>{
+  if(['Space','Enter','KeyP'].includes(e.code)||e.code.startsWith('Arrow'))e.preventDefault()
+  if(!e.repeat&&['Enter','KeyP'].includes(e.code))toggle()
+  keys.add(e.code)
+}
+window.onkeyup=e=>keys.delete(e.code)
+window.onblur=()=>{keys.clear();if(state==='playing')state='paused'}
+reset()
+let last=0,elapsed=0
+function frame(now){
+  elapsed+=Math.min(100,now-last)
+  last=now
+  while(elapsed>=1000/60){
+    if(state==='playing')step()
+    elapsed-=1000/60
+  }
+  draw()
+  requestAnimationFrame(frame)
+}
+requestAnimationFrame(frame)
+</script></html>
