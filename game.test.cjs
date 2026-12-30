@@ -40,3 +40,23 @@ test('derrota e reinício',()=>run(`
   assert.equal(p.hp,10)
   assert.equal(enemies.length,4)
 `))
+test('vespa dispara com o piloto e acerta o alvo',()=>run(`
+  enemies=[enemy(2,wasp.x+49,wasp.y)]
+  keys.add('Space')
+  step()
+  assert.ok(shots.some(b=>b.sting&&!b.hostile))
+  keys.clear()
+  for(let i=0;i<5;i++)step()
+  assert.equal(enemies[0].hp,6)
+`))
+test('sentinela intercepta, recarrega e reinicia',()=>run(`
+  fire({x:p.x+32,y:p.y},Math.PI,2)
+  step()
+  assert.equal(guard.cooldown,300)
+  assert.equal(shots.length,0)
+  fire({x:p.x+13,y:p.y},Math.PI,2)
+  step()
+  assert.equal(p.hp,9)
+  reset()
+  assert.equal(guard.cooldown,0)
+`))
